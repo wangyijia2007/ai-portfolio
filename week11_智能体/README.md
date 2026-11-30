@@ -11,6 +11,7 @@
 | `注入实验记录.md` | 实验 5：环境、基线、现场、防护、反思 |
 | `baseline_output.txt` / `hijack_output.txt` / `defense_output.txt` | 三次运行的原文 |
 | `test_defenses.py` | 不调用模型，检查解析和防护 |
+| `防护验证.png` | 课后作业 1：防护验证截图 |
 | `m1_session_protocol.md` | M1 会话协议定稿 |
 | `planner_run_log.txt` | 更早一次本地 0.5b 预习输出 |
 
