@@ -4,7 +4,7 @@
 
 仓库：https://github.com/wangyijia2007/ai-portfolio
 
-## W1–W4 交付索引
+## 交付索引
 
 | 周次 | 交付物 |
 |------|--------|
@@ -13,6 +13,8 @@
 | W3 | `week03_Python/vocab_tool.py`、`练习.txt`、`week03_Python/AI辅助编程实录.md` |
 | W4 | `week04_API/week4_api_bot.py`、`chat_log.txt`、`week04_API/密钥安全自查表.md` |
 | W5 | `week05_本地部署/ollama_notes.md`（安装步骤、选型理由、本地 vs 云端 ≥5 题对比） |
+| W11 | `week11_智能体/planner_agent.py`、`注入实验记录.md`、`愚公移山_备课单.md`、`m1_session_protocol.md` |
+| W12 预习 | `week12_低代码/system_prompt.md`（平台机器人要本人注册后截图，见同目录预习说明） |
 
 ## 快速运行
 

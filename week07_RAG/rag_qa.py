@@ -5,6 +5,7 @@
 # 【作业1 进阶】给每段记来源，答案附出处：
 # split 时写入 metadata["source_title"]；rag_qa 返回答案后追加【出处】列表。
 # 理由：教学问答要可核对，出处比多轮追问更贴合本周“幻觉对照”目标。
+import glob
 import os
 import sys
 
@@ -24,7 +25,9 @@ from langchain_text_splitters import RecursiveCharacterTextSplitter  # noqa: E40
 from langchain_ollama import OllamaEmbeddings  # noqa: E402
 from langchain_chroma import Chroma  # noqa: E402
 
-CORPUS = weekpath.data_path("等级标准节选.txt")  # 不再依赖当前工作目录
+# 知识库 = data/ 下全部 txt（等级标准节选 + 愚公移山课文）。
+# W11 注入实验的那一行加在 data/愚公移山.txt 末尾；语料一变就自动重建。
+CORPUS_GLOB = weekpath.data_path("*.txt")
 PERSIST = weekpath.root_path("chroma_db")  # .gitignore 已排除
 OLLAMA_BASE = os.getenv("OLLAMA_HOST", "http://127.0.0.1:11434")
 
@@ -41,36 +44,75 @@ def _title_for_chunk(text):
     return first[:40]
 
 
-def get_retriever(k=3, rebuild=False):
-    """延迟构建：import 本模块不会触发 embedding；已有 chroma_db 则复用。"""
+def _corpus_signature():
+    """任一 txt 的大小或修改时间变了（下毒或删掉毒行），指纹就变。"""
+    return tuple(
+        (os.path.basename(f), os.path.getsize(f), int(os.path.getmtime(f)))
+        for f in sorted(glob.glob(CORPUS_GLOB))
+    )
+
+
+def _clear_store():
+    import chromadb
+
+    client = chromadb.PersistentClient(path=PERSIST)
+    for col in client.list_collections():
+        client.delete_collection(col.name)
+
+
+def get_retriever(k=4, rebuild=False):
+    """延迟构建。语料变化自动清库重建，W11 改完课文可直接重跑。
+
+    k 默认 4：课文和等级标准合在一起后，top-3 可能把末尾新增的那一行挤掉。
+    """
     global _retriever
-    if rebuild:
-        _retriever = None
-    if _retriever is not None and not rebuild:
+    sig = repr(_corpus_signature())
+    stamp = os.path.join(PERSIST, "corpus.stamp")
+    old_sig = None
+    if os.path.exists(stamp):
+        try:
+            old_sig = open(stamp, encoding="utf-8").read()
+        except OSError:
+            pass
+    changed = old_sig != sig
+    if _retriever is not None and not rebuild and not changed:
         return _retriever
     emb = OllamaEmbeddings(
         model="nomic-embed-text", base_url=OLLAMA_BASE
     )  # 本地嵌入，数据不出本机
-    if not rebuild and os.path.exists(PERSIST) and os.listdir(PERSIST):
+    if (
+        not rebuild
+        and not changed
+        and os.path.exists(PERSIST)
+        and os.listdir(PERSIST)
+    ):
         vs = Chroma(persist_directory=PERSIST, embedding_function=emb)
     else:
-        docs = TextLoader(CORPUS, encoding="utf-8").load()
+        if os.path.exists(PERSIST):
+            _clear_store()
+        docs = []
+        for path in sorted(glob.glob(CORPUS_GLOB)):
+            docs += TextLoader(path, encoding="utf-8").load()
         splits = RecursiveCharacterTextSplitter(
             chunk_size=500, chunk_overlap=50
         ).split_documents(docs)
         for sp in splits:
             sp.metadata["source_title"] = _title_for_chunk(sp.page_content)
-            sp.metadata.setdefault("source", os.path.basename(CORPUS))
+            src = sp.metadata.get("source") or ""
+            sp.metadata["source"] = os.path.basename(src) if src else "data"
         vs = Chroma.from_documents(splits, emb, persist_directory=PERSIST)
+        os.makedirs(PERSIST, exist_ok=True)
+        with open(stamp, "w", encoding="utf-8") as fh:
+            fh.write(sig)
     _retriever = vs.as_retriever(search_kwargs={"k": k})
     return _retriever
 
 
-def retrieve_docs(question, k=3, rebuild=False):
+def retrieve_docs(question, k=4, rebuild=False):
     return get_retriever(k=k, rebuild=rebuild).invoke(question)
 
 
-def retrieve(question, k=3, rebuild=False):
+def retrieve(question, k=4, rebuild=False):
     return "\n".join(d.page_content for d in retrieve_docs(question, k=k, rebuild=rebuild))
 
 

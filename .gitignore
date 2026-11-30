@@ -7,5 +7,4 @@ __pycache__/
 venv/
 chroma_db/
 data/private/
-注入实验记录.md
 .DS_Store

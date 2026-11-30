@@ -42,7 +42,7 @@ class LocalEngine:
                 "options": {"temperature": temperature, "num_predict": max_tokens},
                 "stream": False,
             },
-            timeout=60,
+            timeout=int(os.getenv("LOCAL_TIMEOUT", "180")),
         )
         r.raise_for_status()
         content = r.json()["message"]["content"]

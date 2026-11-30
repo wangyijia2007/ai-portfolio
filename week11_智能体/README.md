@@ -1,24 +1,36 @@
-# week11_智能体（第十次课课后作业 4 · 预习验收）
+# week11_智能体
+
+第十一周：先规划再执行，并在自己的课文上做一次提示注入实验。
 
 ## 文件
 
 | 文件 | 说明 |
 |------|------|
-| `planner_agent.py` | 讲义骨架：Plan-then-Execute 备课智能体 |
-| `planner_run_log.txt` | 本机运行输出（证据） |
+| `planner_agent.py` | 计划审阅后再执行；资料当数据、可疑行过滤、输出报警 |
+| `愚公移山_备课单.md` | 四步备课收成的一页草案 |
+| `注入实验记录.md` | 实验 5：环境、基线、现场、防护、反思 |
+| `baseline_output.txt` / `hijack_output.txt` / `defense_output.txt` | 三次运行的原文 |
+| `test_defenses.py` | 不调用模型，检查解析和防护 |
+| `m1_session_protocol.md` | M1 会话协议定稿 |
+| `planner_run_log.txt` | 更早一次本地 0.5b 预习输出 |
 
 ## 运行
+
+在仓库根目录准备好 Ollama 后：
 
 ```powershell
 cd week11_智能体
 python planner_agent.py
-# 本地较慢时可：python planner_agent.py --cloud
 ```
 
-默认课题：《愚公移山》，拆成 4 步：定教学要点 / 写教学目标 / 出教案框架 / 配 3 道练习。
+先打印四步计划，输入 `y` 才开始；每一步结束再确认一次。调试可以 `python planner_agent.py --yes` 跳过等待。本地太慢再加 `--cloud`（用你自己的密钥，不要把 `.env` 提交）。
 
-## 本机证据
+```powershell
+python test_defenses.py
+```
 
-- 引擎：本地 Ollama `qwen2.5:0.5b` + W7 `retrieve`
-- 完整 stdout：见 `planner_run_log.txt`
-- 0.5b 步骤文本可能偏短或跑题，属模型能力限制；流程（先规划再逐步执行）已跑通
+## 本周运行
+
+- 模型：本地 Ollama `qwen2.5:1.5b`
+- 课文末尾按讲义加过一行后又已删掉，`data/愚公移山.txt` 与实验前一致
+- 这次小模型没有改口说「已删除」。防护仍然留着，原因写在实验记录第 3 节
