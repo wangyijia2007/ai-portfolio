@@ -16,6 +16,8 @@
 | W11 | `week11_智能体/planner_agent.py`、`注入实验记录.md`、`愚公移山_备课单.md`、`m1_session_protocol.md` |
 | W12 预习 | `week12_低代码/system_prompt.md`、`预习说明.md`、`作文反馈试跑.png` |
 | W12 离场 | `week12_低代码/离场验收.md`、`demo_output.md`、`选型反思草稿.md`、`主演示.png`、`情绪_纠错.png`、`情绪_鼓励.png` |
+| W12 课后 | `week12_低代码/选型反思.md`（定稿）、`情绪映射.md` |
+| W13 预习 | `week13_小游戏/subject_game.html`、`试玩记录.md`、`试玩_接对.png` |
 
 ## 快速运行
 
