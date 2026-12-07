@@ -15,7 +15,7 @@
 | W5 | `week05_本地部署/ollama_notes.md`（安装步骤、选型理由、本地 vs 云端 ≥5 题对比） |
 | W11 | `week11_智能体/planner_agent.py`、`注入实验记录.md`、`愚公移山_备课单.md`、`m1_session_protocol.md` |
 | W12 预习 | `week12_低代码/system_prompt.md`、`预习说明.md`、`作文反馈试跑.png` |
-| W12 离场 | `week12_低代码/离场验收.md`、`demo_output.md`、`选型反思草稿.md`、`主演示.png`、`情绪_纠错.png`、`情绪_鼓励.png` |
+| W12 离场 | `week12_低代码/离场验收.md`、`demo_output.md`、`选型反思草稿.md`、`主演示.png`、`情绪_纠错.png`、`情绪_鼓励.png`、`情绪_讲解.png` |
 | W12 课后 | `week12_低代码/选型反思.md`（定稿）、`情绪映射.md` |
 | W13 预习 | `week13_小游戏/subject_game.html`、`试玩记录.md`、`试玩_接对.png` |
 
