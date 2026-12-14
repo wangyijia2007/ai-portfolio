@@ -16,14 +16,13 @@ _asr = None
 
 
 def vl_client():
-    """通义视觉模型（兼容 OpenAI 接口）——按需创建，缺密钥时给出可操作的报错。"""
+    """DeepSeek 视觉模型。预习单允许改变量名和 base_url，这里不用通义。"""
     global _vl
     if _vl is None:
-        key = os.getenv("DASHSCOPE_API_KEY")
-        if not key:
-            raise RuntimeError("未配置 DASHSCOPE_API_KEY，图像功能不可用（语音功能不受影响）")
-        _vl = openai.OpenAI(
-            base_url="https://dashscope.aliyuncs.com/compatible-mode/v1", api_key=key)
+        key = os.getenv("DEEPSEEK_API_KEY")
+        if not key or key.startswith("your_"):
+            raise RuntimeError("未配置 DEEPSEEK_API_KEY，图像功能不可用（语音功能不受影响）")
+        _vl = openai.OpenAI(base_url="https://api.deepseek.com", api_key=key)
     return _vl
 
 
@@ -43,7 +42,7 @@ def image_to_exercise(image_path):
     with open(image_path, "rb") as f:
         img = base64.b64encode(f.read()).decode()
     r = vl_client().chat.completions.create(
-        model="qwen-vl-plus",
+        model="deepseek-flash",
         messages=[{"role": "user", "content": [
             {"type": "text", "text": "基于这张图出一道国际中文'看图写话'练习题，并附 3 条评分要点。"},
             {"type": "image_url", "image_url": {"url": "data:image/jpeg;base64,%s" % img}},
