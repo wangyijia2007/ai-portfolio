@@ -4,35 +4,99 @@
 <meta charset="utf-8">
 <title>成语接龙 · 华文小助手</title>
 <style>
-  body{font-family:"Microsoft YaHei",sans-serif;text-align:center;background:#f7f3e9;color:#333}
-  h1{color:#8a5a2b}
+  body{font-family:"Microsoft YaHei",sans-serif;text-align:center;background:#f7f3e9;color:#333;margin:0;padding:1.2em}
+  h1{color:#8a5a2b;font-size:1.6em}
+  #actor{display:flex;align-items:center;justify-content:center;gap:12px;margin:0 auto 8px;max-width:36em}
+  #face{width:96px;height:96px;flex:none}
+  #bubble{margin:0;padding:.6em .9em;background:#fff;border:1px solid #e6d3b8;border-radius:12px;text-align:left;min-height:2.6em;max-width:24em;white-space:pre-line}
   #box{font-size:2em;margin:.6em;letter-spacing:.2em}
-  input{padding:.5em;font-size:1em;width:14em}
+  input{padding:.5em;font-size:1em;width:16em}
   button{padding:.5em 1.2em;font-size:1em;background:#8a5a2b;color:#fff;border:none;border-radius:4px;cursor:pointer}
-  #tip{margin-top:1em;height:1.5em;font-weight:bold}
-  #score{color:#666}
+  #tip{margin-top:1em;min-height:1.5em;font-weight:bold}
+  /* 手改 1（样式段）：得分从灰色小字改成深色大字，计分变化一眼能看见 */
+  #score{color:#8a5a2b;font-size:1.45em;font-weight:bold}
+  .ghost{margin-top:1.4em;background:transparent;color:#8a5a2b;border:1px solid #8a5a2b}
 </style>
 </head>
 <body>
 <h1>成语接龙 · 华文小助手</h1>
+<div id="actor">
+  <img id="face" src="faces/face_explain.svg" alt="讲解" onerror="showFallback()">
+  <p id="bubble">先接一个成语，首字要等于上一词的尾字。
+情绪：讲解</p>
+</div>
 <div id="box">愚公移山</div>
 <input id="ans" placeholder="接一个成语（首字 = 上一成语尾字）" onkeydown="if(event.key==='Enter')check()">
 <button onclick="check()">提交</button>
 <p id="tip"></p>
 <p id="score">得分：0</p>
+<button class="ghost" onclick="demoFallback()">演示图片缺失</button>
 
 <script>
 let last = "山";
 let score = 0;
-let used = ["愚公移山"];               // 已用过的成语，防重复
+let used = ["愚公移山"];
+let mood = "讲解";
+let fallbackNoted = false;
+
+const FACES = {
+  "鼓励": "faces/face_encourage.svg",
+  "纠错": "faces/face_correct.svg",
+  "讲解": "faces/face_explain.svg"
+};
+
+function setMood(label, message){
+  mood = label;
+  const img = document.getElementById("face");
+  const bubble = document.getElementById("bubble");
+  bubble.innerText = message + "\n情绪：" + label;
+  img.alt = label;
+  img.style.display = "";
+  if(FACES[label]) img.src = FACES[label];
+}
+
+function showFallback(){
+  const img = document.getElementById("face");
+  const bubble = document.getElementById("bubble");
+  img.style.display = "none";
+  if(!fallbackNoted){
+    bubble.innerText = "图片没加载，改用文字。\n情绪：" + mood;
+    fallbackNoted = true;
+  }
+}
+
+function demoFallback(){
+  fallbackNoted = false;
+  document.getElementById("face").style.display = "";
+  document.getElementById("face").src = "faces/missing.svg";
+}
+
 function check(){
   const w = document.getElementById("ans").value.trim();
   const tip = document.getElementById("tip");
-  if(!w){ tip.innerText = "请输入一个成语"; return; }
-  if(w.length < 4){ tip.innerText = "成语一般为 4 个字，请检查"; return; }
+  if(!w){
+    tip.innerText = "请输入一个成语";
+    tip.style.color = "#1F6FD6";
+    setMood("讲解", "还没输入。先写一个四字成语。");
+    return;
+  }
+  /* 手改 2（判定段）：原来只拦「短于 4 字」。超过 4 字另给提示，避免把句子当成接龙成功。 */
+  if(w.length < 4){
+    tip.innerText = "成语一般为 4 个字，这个太短了";
+    tip.style.color = "#1F6FD6";
+    setMood("讲解", "字数不够。四字成语才进入接龙判定。");
+    return;
+  }
+  if(w.length > 4){
+    tip.innerText = "这节课先接 4 字成语";
+    tip.style.color = "#1F6FD6";
+    setMood("讲解", "超过四个字先不收。改成四字成语再交。");
+    return;
+  }
   if(used.indexOf(w) >= 0){
     tip.innerText = "这个成语已经用过啦，换一个";
     tip.style.color = "#c62828";
+    setMood("纠错", "这个词已经在名单里，不能再加分。");
     return;
   }
   if(w[0] === last){
@@ -44,9 +108,11 @@ function check(){
     document.getElementById("box").innerText = w;
     document.getElementById("score").innerText = "得分：" + score;
     document.getElementById("ans").value = "";
+    setMood("鼓励", "接对了。下一词的首字要用「" + last + "」。");
   } else {
     tip.innerText = "✗ 首字应为「" + last + "」";
     tip.style.color = "#c62828";
+    setMood("纠错", "首字不对。现在要接的字是「" + last + "」。");
   }
 }
 </script>
