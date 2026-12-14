@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>Hanzi Writer 原项目试跑 · 山</title>
+<style>
+  body{font-family:"Microsoft YaHei",sans-serif;background:#f7f3e9;color:#333;text-align:center;margin:0;padding:1.4em}
+  h1{color:#8a5a2b;font-size:1.4em}
+  #target{margin:12px auto}
+  #status{font-weight:bold;min-height:1.5em}
+  .note{max-width:36em;margin:1em auto 0;color:#5c4632;font-size:.95em}
+</style>
+</head>
+<body>
+<h1>Hanzi Writer 3.7.3 · 原库试跑</h1>
+<p>字：山。这一页只调用已发布的库，没有改它的源码。</p>
+<div id="target"></div>
+<p id="status">正在加载…</p>
+<p class="note">代码许可 MIT（David Chanin）。笔顺数据来自 Make Me a Hanzi，适用 Arphic Public License。本仓库不收录这两份上游文件。</p>
+<script src="https://cdn.jsdelivr.net/npm/hanzi-writer@3.7.3/dist/hanzi-writer.min.js"></script>
+<script>
+const status = document.getElementById("status");
+if (typeof HanziWriter === "undefined") {
+  status.innerText = "库脚本没有加载。";
+} else {
+  const writer = HanziWriter.create("target", "山", {
+    width: 240,
+    height: 240,
+    padding: 8,
+    showOutline: true,
+    strokeColor: "#8a5a2b"
+  });
+  writer.animateCharacter({
+    onComplete: function () {
+      status.innerText = "原库已画出「山」。动画结束，共 3 笔。";
+    }
+  });
+}
+</script>
+</body>
+</html>

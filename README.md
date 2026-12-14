@@ -19,6 +19,8 @@
 | W12 课后 | `week12_低代码/选型反思.md`（定稿）、`情绪映射.md` |
 | W13 预习 | `week13_小游戏/subject_game.html`、`试玩记录.md`、`试玩_接对.png` |
 | W13 离场 | `week13_小游戏/离场验收.md`、`手工修改说明.md`、`迭代记录.md`、`M2_服务边界.md`、`faces/`、判定与降级截图 |
+| W13 开源（本周） | `week13_开源/选定说明.md`、`许可证核查表.md`、`跑通记录.md`、`hanzi_demo.html`、`跑通_山.png` |
+| W14 预习 | `week14_多模态/multimodal.py`、`预习说明.md`、`data/pic1.jpg`、`data/student_speech.mp3` |
 
 ## 快速运行
 
