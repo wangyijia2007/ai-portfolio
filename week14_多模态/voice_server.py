@@ -15,7 +15,11 @@ import weekpath  # noqa: E402
 
 weekpath.load_env()
 
+import requests  # noqa: E402
 import multimodal  # noqa: E402
+
+_tts_session = requests.Session()
+_tts_session.trust_env = False
 
 HOST = "127.0.0.1"
 PORT = 8790
@@ -129,24 +133,27 @@ class Handler(SimpleHTTPRequestHandler):
             return
         if len(text) > 1200:
             text = text[:1200]
-        fd, wav_path = tempfile.mkstemp(suffix=".wav")
-        os.close(fd)
-        t0 = time.perf_counter()
-        try:
-            multimodal.speak(text, wav_path)
-            with open(wav_path, "rb") as f:
-                audio = f.read()
-        finally:
-            if os.path.exists(wav_path):
-                os.remove(wav_path)
-        ms = int((time.perf_counter() - t0) * 1000)
+        upstream = _tts_session.post(
+            "https://api.deepseek.com/v1/tools/tts",
+            headers={
+                "Authorization": "Bearer " + multimodal._deepseek_key(),
+                "Content-Type": "application/json",
+            },
+            json={"text": text, "voice_id": "tide", "format": "wav"},
+            stream=True,
+            timeout=60,
+        )
+        if upstream.status_code != 200:
+            self._json(upstream.status_code, {"error": "朗读失败，HTTP %s" % upstream.status_code})
+            return
         self.send_response(200)
         self.send_header("Content-Type", "audio/wav")
-        self.send_header("Content-Length", str(len(audio)))
-        self.send_header("X-Elapsed-Ms", str(ms))
         self.send_header("Cache-Control", "no-store")
         self.end_headers()
-        self.wfile.write(audio)
+        for chunk in upstream.iter_content(chunk_size=1024):
+            if chunk:
+                self.wfile.write(chunk)
+                self.wfile.flush()
 
     def _asr_upload(self):
         length = int(self.headers.get("Content-Length", "0"))
@@ -176,7 +183,23 @@ class Handler(SimpleHTTPRequestHandler):
         self._json(200, {"text": text, "ms": ms, "source": "本机麦克风，只在 localhost 上传到这台服务"})
 
 
+def _warm_tts():
+    try:
+        _tts_session.post(
+            "https://api.deepseek.com/v1/tools/tts",
+            headers={
+                "Authorization": "Bearer " + multimodal._deepseek_key(),
+                "Content-Type": "application/json",
+            },
+            json={"text": "山。", "voice_id": "tide", "format": "wav"},
+            timeout=30,
+        )
+    except Exception:
+        pass
+
+
 if __name__ == "__main__":
     os.chdir(HERE)
+    _warm_tts()
     print("语音留档页：http://%s:%s/voice_chain.html" % (HOST, PORT))
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()
