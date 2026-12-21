@@ -2,76 +2,244 @@
 <html lang="zh">
 <head>
 <meta charset="utf-8">
-<title>语音三段 · 朗读、停止、打断</title>
+<title>语音三段 · 朗读、转写、打断</title>
 <style>
   body{font-family:"Microsoft YaHei",sans-serif;background:#f4efe6;color:#1b333c;margin:0;padding:1.6em}
-  main{max-width:36em;margin:0 auto}
+  main{max-width:40em;margin:0 auto}
   h1{font-size:1.4em}
+  h2{font-size:1.1em;margin-top:1.4em}
   button{font-size:1em;margin:.25em .25em .25em 0;padding:.5em 1em;border:0;border-radius:8px;background:#1f4e6e;color:#fff;cursor:pointer}
   button.stop{background:#8a4b2f}
   #status{font-weight:bold;min-height:1.6em}
-  #meter{color:#5c4632}
+  #meter,#latency{color:#5c4632}
+  .box{background:#fff;border-radius:10px;padding:.8em 1em;line-height:1.55;min-height:2.4em;white-space:pre-wrap}
   .note{color:#5c4632;line-height:1.55;font-size:.95em}
+  audio{width:100%;margin:.4em 0}
 </style>
 </head>
 <body>
 <main>
   <h1>语音三段</h1>
-  <p>朗读用的是 DeepSeek 合成的 <code>朗读.wav</code>。点停止会停住。朗读还没结束时点打断，会停掉声音并回到「听」。</p>
-  <p>
-    <button id="play" type="button">朗读</button>
-    <button id="stop" class="stop" type="button">停止</button>
-    <button id="barge" class="stop" type="button">打断</button>
-    <button id="mic" type="button">开麦克风打断</button>
-  </p>
+  <p>这一页要在本机运行 <code>python voice_server.py</code> 后打开。密钥留在服务端，页面上看不到。</p>
   <p id="status">状态：待机</p>
   <p id="meter">打断用时：还没有</p>
-  <audio id="voice" src="朗读.wav" preload="auto"></audio>
-  <p class="note">这段朗读没有真人。麦克风只在本机 localhost 用来判断有没有人开始说话，声音不上传。完整的「取消模型生成」要等最后一课接进助手。</p>
+  <p id="latency">延迟：还没有测</p>
+
+  <h2>朗读</h2>
+  <p>先转写并点评，再把点评读出来。也可以直接播放已经生成的 <code>朗读.wav</code>。</p>
+  <p>
+    <button id="speak" type="button">朗读点评</button>
+    <button id="play" type="button">播放已有朗读</button>
+    <button id="stop" class="stop" type="button">停止</button>
+  </p>
+
+  <h2>转写</h2>
+  <p>输入音频是自编朗读 <code>data/student_speech.mp3</code>，不是学生录音。</p>
+  <audio id="source" controls src="/media/student_speech.mp3"></audio>
+  <p>
+    <button id="asr" type="button">转写这段音频</button>
+    <button id="mic" type="button">开麦克风，说完再转写</button>
+  </p>
+  <p>转写文本</p>
+  <div id="transcript" class="box">还没有转写</div>
+  <p>流利度点评</p>
+  <div id="comment" class="box">还没有点评</div>
+
+  <h2>打断</h2>
+  <p>一轮从转写开始，经过点评和朗读。中途打断会取消这一轮，丢掉还没采用的结果和还没播完的声音，状态回到听。</p>
+  <p>
+    <button id="round" type="button">开始一轮</button>
+    <button id="barge" class="stop" type="button">打断</button>
+  </p>
+  <audio id="voice" preload="auto"></audio>
+  <p class="note">素材里没有真人。麦克风只在 localhost 使用。说完后的音频只送到本机服务，再由服务端调用转写。真实学生录音不能这样直接上传。</p>
 </main>
 <script>
 const audio = document.getElementById("voice");
 const status = document.getElementById("status");
 const meter = document.getElementById("meter");
+const latency = document.getElementById("latency");
+const transcriptBox = document.getElementById("transcript");
+const commentBox = document.getElementById("comment");
+
 let state = "idle";
-let micOn = false;
+let roundId = 0;
+let controller = null;
+let objectUrl = null;
+let micBusy = false;
 
 function setState(next, text) {
   state = next;
   status.innerText = "状态：" + text;
 }
 
+function showLatency(text) {
+  latency.innerText = "延迟：" + text;
+}
+
+function clearPendingAudio() {
+  audio.pause();
+  audio.removeAttribute("src");
+  audio.load();
+  if (objectUrl) {
+    URL.revokeObjectURL(objectUrl);
+    objectUrl = null;
+  }
+}
+
+function cancelRound(reason) {
+  const t0 = performance.now();
+  roundId += 1;
+  if (controller) {
+    controller.abort();
+    controller = null;
+  }
+  clearPendingAudio();
+  const ms = Math.round(performance.now() - t0);
+  setState("listening", "已打断，回到听。" + reason);
+  meter.innerText = "打断用时：" + ms + " 毫秒。这一轮作废：未完成的请求已取消，待播音频已丢掉。";
+  return ms;
+}
+
+async function readJson(response) {
+  const data = await response.json();
+  if (!response.ok) throw new Error(data.error || ("请求失败 " + response.status));
+  return data;
+}
+
+async function runAsr(myRound, signal) {
+  setState("transcribing", "正在转写");
+  const response = await fetch("/api/asr", { signal: signal });
+  const data = await readJson(response);
+  if (myRound !== roundId) return null;
+  transcriptBox.innerText = data.text;
+  showLatency("转写 " + data.ms + " 毫秒");
+  return data;
+}
+
+async function runComment(myRound, signal, text) {
+  setState("thinking", "正在点评");
+  const response = await fetch("/api/comment", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: text }),
+    signal: signal
+  });
+  const data = await readJson(response);
+  if (myRound !== roundId) return null;
+  commentBox.innerText = data.comment;
+  showLatency(latency.innerText.replace("延迟：", "") + "；点评 " + data.ms + " 毫秒");
+  return data;
+}
+
+async function runTts(myRound, signal, text) {
+  setState("synthesizing", "正在生成朗读");
+  const response = await fetch("/api/tts", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ text: text }),
+    signal: signal
+  });
+  if (!response.ok) {
+    const data = await response.json();
+    throw new Error(data.error || "朗读失败");
+  }
+  const blob = await response.blob();
+  const ms = response.headers.get("X-Elapsed-Ms") || "?";
+  if (myRound !== roundId) return null;
+  clearPendingAudio();
+  objectUrl = URL.createObjectURL(blob);
+  audio.src = objectUrl;
+  showLatency(latency.innerText.replace("延迟：", "") + "；朗读生成 " + ms + " 毫秒");
+  await audio.play();
+  if (myRound !== roundId) {
+    clearPendingAudio();
+    return null;
+  }
+  setState("speaking", "正在朗读");
+  return true;
+}
+
+async function startRound(withSpeech) {
+  const myRound = ++roundId;
+  if (controller) controller.abort();
+  controller = new AbortController();
+  const signal = controller.signal;
+  meter.innerText = "打断用时：这一轮还没有打断";
+  transcriptBox.innerText = "转写中";
+  commentBox.innerText = "等待转写";
+  try {
+    const asr = await runAsr(myRound, signal);
+    if (!asr) return;
+    const commented = await runComment(myRound, signal, asr.text);
+    if (!commented) return;
+    if (withSpeech) {
+      const spoken = await runTts(myRound, signal, commented.comment.replace(/\*/g, ""));
+      if (!spoken) return;
+    } else {
+      setState("idle", "转写和点评完成");
+    }
+  } catch (err) {
+    if (err.name === "AbortError" || myRound !== roundId) return;
+    setState("idle", "这一轮没有完成：" + err.message);
+  }
+}
+
+document.getElementById("asr").onclick = function () {
+  startRound(false);
+};
+
+document.getElementById("round").onclick = function () {
+  startRound(true);
+};
+
+document.getElementById("speak").onclick = async function () {
+  const text = commentBox.innerText;
+  if (!text || text === "还没有点评" || text === "等待转写") {
+    setState("idle", "请先转写并得到点评，再朗读");
+    return;
+  }
+  const myRound = ++roundId;
+  if (controller) controller.abort();
+  controller = new AbortController();
+  try {
+    await runTts(myRound, controller.signal, text.replace(/\*/g, ""));
+  } catch (err) {
+    if (err.name === "AbortError" || myRound !== roundId) return;
+    setState("idle", "朗读没有完成：" + err.message);
+  }
+};
+
 document.getElementById("play").onclick = function () {
-  audio.currentTime = 0;
+  roundId += 1;
+  if (controller) controller.abort();
+  clearPendingAudio();
+  audio.src = "朗读.wav";
   audio.play().then(function () {
     setState("speaking", "正在朗读");
   }).catch(function () {
-    setState("idle", "浏览器拦住了播放，请再点一次朗读");
+    setState("idle", "浏览器拦住了播放，请再点一次");
   });
 };
 
 document.getElementById("stop").onclick = function () {
+  if (state === "transcribing" || state === "thinking" || state === "synthesizing") {
+    cancelRound("停止键结束了还没播完的这一轮。");
+    setState("idle", "已停止");
+    return;
+  }
   audio.pause();
   audio.currentTime = 0;
   setState("idle", "已停止");
   meter.innerText = "打断用时：停止不算打断";
 };
 
-function bargeIn(reason) {
-  if (state !== "speaking") {
-    setState(state, "现在没有在朗读，打断没有动作");
+document.getElementById("barge").onclick = function () {
+  if (state !== "speaking" && state !== "transcribing" && state !== "thinking" && state !== "synthesizing") {
+    setState(state, "现在没有进行中的一轮，打断没有动作");
     return;
   }
-  const t0 = performance.now();
-  audio.pause();
-  audio.currentTime = 0;
-  const ms = Math.round(performance.now() - t0);
-  setState("listening", "已打断，回到听。" + reason);
-  meter.innerText = "打断用时：" + ms + " 毫秒";
-}
-
-document.getElementById("barge").onclick = function () {
-  bargeIn("这是按下打断键。");
+  cancelRound("这是按下打断键。");
 };
 
 audio.onended = function () {
@@ -79,32 +247,111 @@ audio.onended = function () {
 };
 
 document.getElementById("mic").onclick = async function () {
-  if (micOn) return;
-  try {
-    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-    const ctx = new AudioContext();
-    const src = ctx.createMediaStreamSource(stream);
-    const analyser = ctx.createAnalyser();
-    analyser.fftSize = 512;
-    src.connect(analyser);
-    const data = new Uint8Array(analyser.fftSize);
-    micOn = true;
-    setState(state, status.innerText.replace("状态：", "") + "。麦克风已开");
-    function tick() {
-      analyser.getByteTimeDomainData(data);
-      let sum = 0;
-      for (let i = 0; i < data.length; i++) {
-        const v = (data[i] - 128) / 128;
-        sum += v * v;
-      }
-      const rms = Math.sqrt(sum / data.length);
-      if (state === "speaking" && rms > 0.08) bargeIn("麦克风听到有人开始说话。");
-      requestAnimationFrame(tick);
-    }
-    tick();
-  } catch (err) {
-    setState(state, "麦克风没有打开");
+  if (micBusy) return;
+  if (!navigator.mediaDevices || !window.MediaRecorder) {
+    setState(state, "这个浏览器不能录音");
+    return;
   }
+  micBusy = true;
+  let stream;
+  try {
+    stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+  } catch (err) {
+    micBusy = false;
+    setState(state, "麦克风没有打开");
+    return;
+  }
+  const ctx = new AudioContext();
+  const srcNode = ctx.createMediaStreamSource(stream);
+  const analyser = ctx.createAnalyser();
+  analyser.fftSize = 512;
+  srcNode.connect(analyser);
+  const samples = new Uint8Array(analyser.fftSize);
+  const recorder = new MediaRecorder(stream);
+  const chunks = [];
+  recorder.ondataavailable = function (event) {
+    if (event.data && event.data.size) chunks.push(event.data);
+  };
+  let heard = false;
+  let silentMs = 0;
+  let last = performance.now();
+  let speechEndedAt = 0;
+  setState("listening", "在听。请说一句，停下来以后会转写");
+  recorder.start();
+
+  function finishListen() {
+    if (recorder.state !== "inactive") recorder.stop();
+  }
+
+  recorder.onstop = async function () {
+    stream.getTracks().forEach(function (track) { track.stop(); });
+    ctx.close();
+    micBusy = false;
+    if (!heard || !chunks.length) {
+      setState("idle", "没有听到说话");
+      return;
+    }
+    const myRound = ++roundId;
+    if (controller) controller.abort();
+    controller = new AbortController();
+    const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+    setState("transcribing", "正在转写麦克风里的话");
+    try {
+      const response = await fetch("/api/asr-upload", {
+        method: "POST",
+        headers: { "Content-Type": blob.type || "audio/webm" },
+        body: blob,
+        signal: controller.signal
+      });
+      const data = await readJson(response);
+      if (myRound !== roundId) return;
+      transcriptBox.innerText = data.text;
+      const waited = Math.round(performance.now() - speechEndedAt);
+      showLatency("判停到文本 " + waited + " 毫秒，其中转写 " + data.ms + " 毫秒");
+      setState("idle", "麦克风转写完成");
+    } catch (err) {
+      if (err.name === "AbortError" || myRound !== roundId) return;
+      setState("idle", "麦克风转写没有完成：" + err.message);
+    }
+  };
+
+  function tick() {
+    if (!micBusy) return;
+    const now = performance.now();
+    const dt = now - last;
+    last = now;
+    analyser.getByteTimeDomainData(samples);
+    let sum = 0;
+    for (let i = 0; i < samples.length; i++) {
+      const v = (samples[i] - 128) / 128;
+      sum += v * v;
+    }
+    const rms = Math.sqrt(sum / samples.length);
+    if (state === "speaking" && rms > 0.08) {
+      cancelRound("麦克风听到有人开始说话。");
+    }
+    if (rms > 0.045) {
+      heard = true;
+      silentMs = 0;
+    } else if (heard) {
+      silentMs += dt;
+      if (silentMs > 800) {
+        speechEndedAt = performance.now();
+        finishListen();
+        return;
+      }
+    }
+    if (heard && now > 20000) {
+      speechEndedAt = performance.now();
+      finishListen();
+      return;
+    }
+    requestAnimationFrame(tick);
+  }
+  tick();
+  setTimeout(function () {
+    if (micBusy && recorder.state === "recording" && !heard) finishListen();
+  }, 8000);
 };
 </script>
 </body>
