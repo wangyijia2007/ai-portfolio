@@ -175,12 +175,28 @@ class Handler(SimpleHTTPRequestHandler):
         try:
             with open(src, "wb") as f:
                 f.write(raw)
-            text = multimodal.speech_to_text(src)
+            if suffix == ".wav":
+                text = multimodal.speech_to_text_wav(raw)
+            else:
+                text = multimodal.speech_to_text(src)
         finally:
             if os.path.exists(src):
                 os.remove(src)
         ms = int((time.perf_counter() - t0) * 1000)
         self._json(200, {"text": text, "ms": ms, "source": "本机麦克风，只在 localhost 上传到这台服务"})
+
+
+def _warm_asr():
+    wav_path = None
+    try:
+        wav_path = multimodal.to_asr_wav(weekpath.data_path("student_speech.mp3"))
+        with open(wav_path, "rb") as f:
+            multimodal.speech_to_text_wav(f.read())
+    except Exception:
+        pass
+    finally:
+        if wav_path and os.path.exists(wav_path):
+            os.remove(wav_path)
 
 
 def _warm_tts():
@@ -200,6 +216,7 @@ def _warm_tts():
 
 if __name__ == "__main__":
     os.chdir(HERE)
+    _warm_asr()
     _warm_tts()
     print("语音留档页：http://%s:%s/voice_chain.html" % (HOST, PORT))
     ThreadingHTTPServer((HOST, PORT), Handler).serve_forever()

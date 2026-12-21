@@ -16,6 +16,15 @@ import openai  # noqa: E402
 import requests  # noqa: E402
 
 _vl = None
+_asr_session = None
+
+
+def _asr_client():
+    global _asr_session
+    if _asr_session is None:
+        _asr_session = requests.Session()
+        _asr_session.trust_env = False
+    return _asr_session
 
 
 def _deepseek_key():
@@ -68,23 +77,32 @@ def to_asr_wav(audio_path):
     return wav_path
 
 
+def _asr_bytes(raw):
+    r = _asr_client().post(
+        "https://api.deepseek.com/v1/tools/asr",
+        headers={"Authorization": "Bearer " + _deepseek_key()},
+        files={"file": ("speech.wav", raw, "audio/wav")},
+        timeout=60,
+    )
+    if r.status_code != 200:
+        raise RuntimeError("转写失败，HTTP %s：%s" % (r.status_code, r.text[:300]))
+    return r.json().get("text") or ""
+
+
 def speech_to_text(audio_path):
     """DeepSeek 语音转写。返回文字，不在这里打分。"""
     wav_path = to_asr_wav(audio_path)
     try:
         with open(wav_path, "rb") as f:
-            r = requests.post(
-                "https://api.deepseek.com/v1/tools/asr",
-                headers={"Authorization": "Bearer " + _deepseek_key()},
-                files={"file": ("speech.wav", f, "audio/wav")},
-                timeout=60,
-            )
-        if r.status_code != 200:
-            raise RuntimeError("转写失败，HTTP %s：%s" % (r.status_code, r.text[:300]))
-        return r.json()["text"]
+            return _asr_bytes(f.read())
     finally:
         if os.path.exists(wav_path):
             os.remove(wav_path)
+
+
+def speech_to_text_wav(raw):
+    """已经是 WAV 时直接上传，不再先转一遍。"""
+    return _asr_bytes(raw)
 
 
 def speak(text, out_path, voice_id="stella"):

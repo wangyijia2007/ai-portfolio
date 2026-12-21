@@ -22,7 +22,7 @@ DeepSeek 的转写接口是 `POST https://api.deepseek.com/v1/tools/asr`，只�
 
 点评在 `点评_离场.txt`，页面截图是 `转写_上屏.png`。这一稿仍把自编示范稿当成了学生回答。模型还写了语速和停顿，这些从转写文字里看不出来。
 
-朗读：`speak()` 调用 `POST https://api.deepseek.com/v1/tools/tts`，音色 `stella`。`朗读.wav` 是早先留下的示范句。后来又把点评读出来，播放、停止和打断在 `voice_chain.html`。打断会取消这一轮还没采用的结果。麦克风按钮这次没有打开。
+朗读：`speak()` 调用 `POST https://api.deepseek.com/v1/tools/tts`，音色 `stella`。`朗读.wav` 是早先留下的示范句。后来又把点评读出来，播放、停止和打断在 `voice_chain.html`。打断会取消这一轮还没采用的结果。麦克风说完「同学们好」后，转写上屏，判停到文本 565 毫秒，见 `麦克风_上屏.png`。
 
 ## 合规
 
