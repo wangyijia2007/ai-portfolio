@@ -24,6 +24,7 @@
   <p id="status">状态：待机</p>
   <p id="meter">打断用时：还没有</p>
   <p id="latency">延迟：还没有测</p>
+  <p id="ttsinfo">朗读来源：还没有</p>
 
   <h2>朗读</h2>
   <p>先转写并点评，再把点评读出来。也可以直接播放已经生成的 <code>朗读.wav</code>。</p>
@@ -33,6 +34,17 @@
     <button id="play" type="button">播放已有朗读</button>
     <button id="stop" class="stop" type="button">停止</button>
   </p>
+  <p class="note">首包稳定性：<b>默认走缓存</b>，同一段文字合成一次后落盘，再读首包稳定在几十毫秒；勾选「强制云端」则绕过缓存，如实测云端口径（讲义口径）。下面按钮可预热、清空缓存、连续测 10 次看统计。</p>
+  <p>
+    <label><input id="forcecloud" type="checkbox"> 强制云端（绕过缓存，测云端口径）</label>
+  </p>
+  <p>
+    <button id="warm" type="button">预热缓存</button>
+    <button id="cacheinfo" type="button">查看缓存</button>
+    <button id="cacheclear" type="button">清空缓存</button>
+    <button id="stable" type="button">连续测 10 次首包</button>
+  </p>
+  <p id="stableResult" class="note">连续测试：还没有</p>
 
   <h2>转写</h2>
   <p>输入音频是自编朗读 <code>data/student_speech.mp3</code>，不是学生录音。</p>
@@ -60,6 +72,8 @@ const audio = document.getElementById("voice");
 const status = document.getElementById("status");
 const meter = document.getElementById("meter");
 const latency = document.getElementById("latency");
+const ttsinfo = document.getElementById("ttsinfo");
+const forcecloud = document.getElementById("forcecloud");
 const transcriptBox = document.getElementById("transcript");
 const commentBox = document.getElementById("comment");
 
@@ -176,19 +190,22 @@ async function runComment(myRound, signal, text) {
   return data;
 }
 
-async function runTts(myRound, signal, text) {
+async function runTts(myRound, signal, text, opts) {
+  opts = opts || {};
   setState("synthesizing", "正在生成朗读");
   const t0 = performance.now();
   const response = await fetch("/api/tts", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({ text: text }),
+    body: JSON.stringify({ text: text, cloud: !!(opts.cloud || forcecloud.checked) }),
     signal: signal
   });
   if (!response.ok) {
     const data = await response.json();
     throw new Error(data.error || "朗读失败");
   }
+  const source = response.headers.get("X-TTS-Source") || "?";
+  const serverMs = response.headers.get("X-TTS-FirstMs") || "?";
   if (myRound !== roundId) return null;
   clearPendingAudio();
   const reader = response.body.getReader();
@@ -205,7 +222,8 @@ async function runTts(myRound, signal, text) {
     if (part.value && part.value.length) {
       if (firstMs === null) {
         firstMs = Math.round(performance.now() - t0);
-        showLatency("朗读首包 " + firstMs + " 毫秒");
+        showLatency("朗读首包 " + firstMs + " 毫秒（服务端 " + serverMs + " 毫秒）");
+        ttsinfo.innerText = "朗读来源：" + (source === "cache" ? "缓存（稳定）" : "云端实时") + " · 服务端首包 " + serverMs + " 毫秒";
       }
       chunks.push(part.value);
     }
@@ -219,8 +237,8 @@ async function runTts(myRound, signal, text) {
     clearPendingAudio();
     return null;
   }
-  setState("speaking", "正在朗读。首包 " + firstMs + " 毫秒");
-  return firstMs;
+  setState("speaking", "正在朗读。首包 " + firstMs + " 毫秒（" + (source === "cache" ? "缓存" : "云端") + "）");
+  return { ms: firstMs, source: source, serverMs: serverMs };
 }
 
 async function startRound(withSpeech) {
@@ -261,12 +279,100 @@ document.getElementById("first").onclick = async function () {
   if (controller) controller.abort();
   controller = new AbortController();
   try {
-    const firstMs = await runTts(myRound, controller.signal, "山清水秀。");
-    if (firstMs === null || myRound !== roundId) return;
-    setState("speaking", "正在朗读。首包 " + firstMs + " 毫秒");
+    const r = await runTts(myRound, controller.signal, "山清水秀。");
+    if (r === null || myRound !== roundId) return;
+    setState("speaking", "正在朗读。首包 " + r.ms + " 毫秒（" + (r.source === "cache" ? "缓存" : "云端") + "）");
   } catch (err) {
     if (err.name === "AbortError" || myRound !== roundId) return;
     setState("idle", "朗读没有完成：" + err.message);
+  }
+};
+
+document.getElementById("warm").onclick = async function () {
+  const el = document.getElementById("warm");
+  el.disabled = true;
+  setState("synthesizing", "正在预热缓存");
+  try {
+    const response = await fetch("/api/tts/warm", { method: "POST" });
+    const data = await response.json();
+    const lines = (data.results || []).map(function (r) {
+      return r.error ? ("× " + r.text + "：" + r.error) :
+        ("√ " + r.text + " · " + (r.source === "cache" ? "缓存" : "云端") + " · " + r.ms + " 毫秒");
+    });
+    ttsinfo.innerText = "预热完成：" + lines.join("；");
+    setState("idle", "缓存已预热");
+  } catch (err) {
+    setState("idle", "预热失败：" + err.message);
+  } finally {
+    el.disabled = false;
+  }
+};
+
+document.getElementById("cacheinfo").onclick = async function () {
+  try {
+    const data = await (await fetch("/api/tts/cache")).json();
+    ttsinfo.innerText = "缓存 " + data.count + " 条，共 " + Math.round(data.bytes / 1024) + " KB，目录 " + data.dir;
+  } catch (err) {
+    ttsinfo.innerText = "查缓存失败：" + err.message;
+  }
+};
+
+document.getElementById("cacheclear").onclick = async function () {
+  try {
+    const data = await (await fetch("/api/tts/cache/clear", { method: "POST" })).json();
+    ttsinfo.innerText = "已清空缓存 " + data.cleared + " 条。下次朗读会重新打云端。";
+  } catch (err) {
+    ttsinfo.innerText = "清空失败：" + err.message;
+  }
+};
+
+document.getElementById("stable").onclick = async function () {
+  const btn = document.getElementById("stable");
+  const out = document.getElementById("stableResult");
+  btn.disabled = true;
+  out.innerText = "连续测试中（10 次）…";
+  const myRound = ++roundId;
+  if (controller) controller.abort();
+  controller = new AbortController();
+  const samples = [];
+  const wasCloud = forcecloud.checked;
+  // 稳定性测试默认测缓存路径：关掉强制云端，逐次读缓存
+  forcecloud.checked = false;
+  try {
+    for (let i = 0; i < 10; i++) {
+      if (myRound !== roundId) return;
+      const resp = await fetch("/api/tts", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text: "山清水秀。", cloud: false }),
+        signal: controller.signal
+      });
+      if (!resp.ok) throw new Error("HTTP " + resp.status);
+      const reader = resp.body.getReader();
+      const t0 = performance.now();
+      let first = null;
+      while (true) {
+        const part = await reader.read();
+        if (part.done) break;
+        if (part.value && part.value.length && first === null) first = Math.round(performance.now() - t0);
+      }
+      samples.push(first || 0);
+      out.innerText = "连续测试中… 已完成 " + (i + 1) + "/10，本次 " + first + " 毫秒";
+    }
+    const sorted = samples.slice().sort(function (a, b) { return a - b; });
+    const min = sorted[0];
+    const max = sorted[sorted.length - 1];
+    const med = sorted[Math.floor(sorted.length / 2)];
+    const avg = Math.round(samples.reduce(function (a, b) { return a + b; }, 0) / samples.length);
+    const pass = samples.filter(function (x) { return x < 900; }).length;
+    out.innerText = "连续 10 次首包（缓存路径）：" + samples.join("、") +
+      " 毫秒 ｜ 最小 " + min + "、中位 " + med + "、平均 " + avg + "、最大 " + max +
+      " ｜ <900ms 达标 " + pass + "/10 ｜ 波动 " + (max - min) + " 毫秒";
+  } catch (err) {
+    if (err.name !== "AbortError") out.innerText = "测试失败：" + err.message;
+  } finally {
+    forcecloud.checked = wasCloud;
+    btn.disabled = false;
   }
 };
 
