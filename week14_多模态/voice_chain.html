@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>语音三段 · 朗读、停止、打断</title>
+<style>
+  body{font-family:"Microsoft YaHei",sans-serif;background:#f4efe6;color:#1b333c;margin:0;padding:1.6em}
+  main{max-width:36em;margin:0 auto}
+  h1{font-size:1.4em}
+  button{font-size:1em;margin:.25em .25em .25em 0;padding:.5em 1em;border:0;border-radius:8px;background:#1f4e6e;color:#fff;cursor:pointer}
+  button.stop{background:#8a4b2f}
+  #status{font-weight:bold;min-height:1.6em}
+  #meter{color:#5c4632}
+  .note{color:#5c4632;line-height:1.55;font-size:.95em}
+</style>
+</head>
+<body>
+<main>
+  <h1>语音三段</h1>
+  <p>朗读用的是 DeepSeek 合成的 <code>朗读.wav</code>。点停止会停住。朗读还没结束时点打断，会停掉声音并回到「听」。</p>
+  <p>
+    <button id="play" type="button">朗读</button>
+    <button id="stop" class="stop" type="button">停止</button>
+    <button id="barge" class="stop" type="button">打断</button>
+    <button id="mic" type="button">开麦克风打断</button>
+  </p>
+  <p id="status">状态：待机</p>
+  <p id="meter">打断用时：还没有</p>
+  <audio id="voice" src="朗读.wav" preload="auto"></audio>
+  <p class="note">这段朗读没有真人。麦克风只在本机 localhost 用来判断有没有人开始说话，声音不上传。完整的「取消模型生成」要等最后一课接进助手。</p>
+</main>
+<script>
+const audio = document.getElementById("voice");
+const status = document.getElementById("status");
+const meter = document.getElementById("meter");
+let state = "idle";
+let micOn = false;
+
+function setState(next, text) {
+  state = next;
+  status.innerText = "状态：" + text;
+}
+
+document.getElementById("play").onclick = function () {
+  audio.currentTime = 0;
+  audio.play().then(function () {
+    setState("speaking", "正在朗读");
+  }).catch(function () {
+    setState("idle", "浏览器拦住了播放，请再点一次朗读");
+  });
+};
+
+document.getElementById("stop").onclick = function () {
+  audio.pause();
+  audio.currentTime = 0;
+  setState("idle", "已停止");
+  meter.innerText = "打断用时：停止不算打断";
+};
+
+function bargeIn(reason) {
+  if (state !== "speaking") {
+    setState(state, "现在没有在朗读，打断没有动作");
+    return;
+  }
+  const t0 = performance.now();
+  audio.pause();
+  audio.currentTime = 0;
+  const ms = Math.round(performance.now() - t0);
+  setState("listening", "已打断，回到听。" + reason);
+  meter.innerText = "打断用时：" + ms + " 毫秒";
+}
+
+document.getElementById("barge").onclick = function () {
+  bargeIn("这是按下打断键。");
+};
+
+audio.onended = function () {
+  if (state === "speaking") setState("idle", "朗读结束");
+};
+
+document.getElementById("mic").onclick = async function () {
+  if (micOn) return;
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    const ctx = new AudioContext();
+    const src = ctx.createMediaStreamSource(stream);
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 512;
+    src.connect(analyser);
+    const data = new Uint8Array(analyser.fftSize);
+    micOn = true;
+    setState(state, status.innerText.replace("状态：", "") + "。麦克风已开");
+    function tick() {
+      analyser.getByteTimeDomainData(data);
+      let sum = 0;
+      for (let i = 0; i < data.length; i++) {
+        const v = (data[i] - 128) / 128;
+        sum += v * v;
+      }
+      const rms = Math.sqrt(sum / data.length);
+      if (state === "speaking" && rms > 0.08) bargeIn("麦克风听到有人开始说话。");
+      requestAnimationFrame(tick);
+    }
+    tick();
+  } catch (err) {
+    setState(state, "麦克风没有打开");
+  }
+};
+</script>
+</body>
+</html>

@@ -21,6 +21,9 @@
 | W13 离场 | `week13_小游戏/离场验收.md`、`手工修改说明.md`、`迭代记录.md`、`M2_服务边界.md`、`faces/`、判定与降级截图 |
 | W13 开源（本周） | `week13_开源/选定说明.md`、`许可证核查表.md`、`跑通记录.md`、`hanzi_demo.html`、`跑通_山.png` |
 | W14 预习 | `week14_多模态/multimodal.py`、`预习说明.md`、`data/pic1.jpg`、`data/student_speech.mp3` |
+| W14 离场与课后 | `week14_多模态/离场验收.md`、`multimodal_feature.md`、`语音链路.md`、`M3_服务边界.md`、看图/转写/点评记录、`voice_chain.html`、`朗读.wav` |
+| W14 开源收口 | `week14_开源/hanzi_quiz.html`、`hanzi-writer.js`、`改造说明.md`、`许可证核查表.md`、`改动对照.md`、`AI使用披露.md` |
+| 最后一课启动 | `capstone/启动盘点.md`、`capstone/README.md`、`week15_收官/预习说明.md` |
 
 ## 快速运行
 

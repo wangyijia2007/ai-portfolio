@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="zh">
+<head>
+<meta charset="utf-8">
+<title>山 · 笔顺练习</title>
+<style>
+  body{font-family:"Microsoft YaHei",sans-serif;background:#f4efe6;color:#1b333c;margin:0;padding:1.4em;text-align:center}
+  h1{font-size:1.45em;margin:.2em 0}
+  #target{margin:14px auto;width:280px;height:280px;background:#fff;border:1px solid #d9cbb8}
+  #status{font-weight:bold;min-height:1.6em}
+  button{font-size:1em;margin:.3em;padding:.45em 1em;border:0;border-radius:8px;background:#1f4e6e;color:#fff;cursor:pointer}
+  .note{max-width:38em;margin:1em auto 0;color:#5c4632;font-size:.92em;line-height:1.5}
+</style>
+</head>
+<body>
+<h1>写「山」</h1>
+<p>先看一遍笔顺，再自己写。写错一笔，就会提示这一笔。</p>
+<div id="target"></div>
+<p id="status">正在加载笔顺…</p>
+<p>
+  <button id="demo" type="button">再看一遍</button>
+  <button id="quiz" type="button">开始写</button>
+</p>
+<p class="note">库是改过的 Hanzi Writer 3.7.3，文件在本目录的 hanzi-writer.js。笔顺数据仍从 jsDelivr 加载，没有放进本仓库。代码 MIT，数据是 Arphic Public License。</p>
+<script src="hanzi-writer.js"></script>
+<script>
+const status = document.getElementById("status");
+const writer = HanziWriter.create("target", "山", {
+  width: 280,
+  height: 280,
+  padding: 12,
+  showOutline: true
+});
+
+function say(text) { status.innerText = text; }
+
+function playDemo() {
+  say("正在示范「山」的笔顺。");
+  writer.animateCharacter({
+    onComplete: function () {
+      say("示范结束。可以点「开始写」。");
+    }
+  });
+}
+
+document.getElementById("demo").onclick = playDemo;
+document.getElementById("quiz").onclick = function () {
+  say("请按笔顺写「山」。从第一笔开始。");
+  writer.quiz({
+    onMistake: function (info) {
+      say("这一笔不对。现在是第 " + (info.strokeNum + 1) + " 笔，已经错了 " + info.mistakesOnStroke + " 次。");
+    },
+    onCorrectStroke: function (info) {
+      say("第 " + (info.strokeNum + 1) + " 笔对了。还剩 " + info.strokesRemaining + " 笔。");
+    },
+    onComplete: function (info) {
+      say("「" + info.character + "」写完了，一共 " + info.strokeCount + " 笔，错了 " + info.totalMistakes + " 次。");
+    }
+  });
+};
+
+writer.getCharacterData().then(function (data) {
+  say("「山」有 " + data.strokes.length + " 笔。先看示范。");
+  playDemo();
+}).catch(function () {
+  say("笔顺数据没有加载。请检查网络。");
+});
+</script>
+</body>
+</html>
