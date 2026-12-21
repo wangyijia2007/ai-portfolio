@@ -15,7 +15,9 @@
   #tip{margin-top:1em;min-height:1.5em;font-weight:bold}
   /* 手改 1（样式段）：得分从灰色小字改成深色大字，计分变化一眼能看见 */
   #score{color:#8a5a2b;font-size:1.45em;font-weight:bold}
+  #combo{color:#5c4632;font-weight:bold}
   .ghost{margin-top:1.4em;background:transparent;color:#8a5a2b;border:1px solid #8a5a2b}
+  .hint{background:#1F6FD6}
 </style>
 </head>
 <body>
@@ -28,16 +30,30 @@
 <div id="box">愚公移山</div>
 <input id="ans" placeholder="接一个成语（首字 = 上一成语尾字）" onkeydown="if(event.key==='Enter')check()">
 <button onclick="check()">提交</button>
+<button class="hint" onclick="giveHint()">提示</button>
 <p id="tip"></p>
 <p id="score">得分：0</p>
+<p id="combo">连对：0</p>
+<p id="banknote">本页词库 30 条，不在词库里的四个字不加分。</p>
 <button class="ghost" onclick="demoFallback()">演示图片缺失</button>
 
 <script>
 let last = "山";
 let score = 0;
+let combo = 0;
 let used = ["愚公移山"];
 let mood = "讲解";
 let fallbackNoted = false;
+
+/* 离线词库。尾字尽量还能接到下一条，避免接到一半没有词。 */
+const BANK = [
+  "愚公移山","山清水秀","山穷水尽","秀外慧中","秀色可餐",
+  "中流砥柱","砥柱中流","中庸之道","道听途说","说一不二",
+  "二话不说","流芳百世","流连忘返","世外桃源","源远流长",
+  "长话短说","水落石出","水到渠成","尽力而为","为人师表",
+  "表里如一","一马当先","先见之明","明日黄花","花好月圆",
+  "出口成章","成千上万","万众一心","一心一意","意气风发"
+];
 
 const FACES = {
   "鼓励": "faces/face_encourage.svg",
@@ -82,38 +98,78 @@ function check(){
   }
   /* 手改 2（判定段）：原来只拦「短于 4 字」。超过 4 字另给提示，避免把句子当成接龙成功。 */
   if(w.length < 4){
+    combo = 0;
+    document.getElementById("combo").innerText = "连对：0";
     tip.innerText = "成语一般为 4 个字，这个太短了";
     tip.style.color = "#1F6FD6";
     setMood("讲解", "字数不够。四字成语才进入接龙判定。");
     return;
   }
   if(w.length > 4){
+    combo = 0;
+    document.getElementById("combo").innerText = "连对：0";
     tip.innerText = "这节课先接 4 字成语";
     tip.style.color = "#1F6FD6";
     setMood("讲解", "超过四个字先不收。改成四字成语再交。");
     return;
   }
   if(used.indexOf(w) >= 0){
+    combo = 0;
+    document.getElementById("combo").innerText = "连对：0";
     tip.innerText = "这个成语已经用过啦，换一个";
     tip.style.color = "#c62828";
     setMood("纠错", "这个词已经在名单里，不能再加分。");
     return;
   }
+  /* 手改：四个字且首字对，也不等于成语。不在词库里不加分。 */
+  if(BANK.indexOf(w) < 0){
+    combo = 0;
+    document.getElementById("combo").innerText = "连对：0";
+    tip.innerText = "词库里没有这个成语";
+    tip.style.color = "#c62828";
+    setMood("纠错", "这四个字不在本课词库里。换一个词库里的成语。");
+    return;
+  }
   if(w[0] === last){
     score += 10;
+    combo += 1;
     used.push(w);
     tip.innerText = "✓ 接对了！";
     tip.style.color = "#2e7d32";
     last = w[w.length - 1];
     document.getElementById("box").innerText = w;
     document.getElementById("score").innerText = "得分：" + score;
+    document.getElementById("combo").innerText = "连对：" + combo;
     document.getElementById("ans").value = "";
     setMood("鼓励", "接对了。下一词的首字要用「" + last + "」。");
   } else {
+    combo = 0;
+    document.getElementById("combo").innerText = "连对：0";
     tip.innerText = "✗ 首字应为「" + last + "」";
     tip.style.color = "#c62828";
     setMood("纠错", "首字不对。现在要接的字是「" + last + "」。");
   }
+}
+
+function giveHint(){
+  const tip = document.getElementById("tip");
+  let found = "";
+  for(let i = 0; i < BANK.length; i++){
+    const item = BANK[i];
+    if(item[0] === last && used.indexOf(item) < 0){
+      found = item;
+      break;
+    }
+  }
+  if(!found){
+    tip.innerText = "词库里暂时没有能接「" + last + "」的词";
+    tip.style.color = "#1F6FD6";
+    setMood("讲解", "这一字后面，词库里的词都用过了。");
+    return;
+  }
+  tip.innerText = "可以接「" + found + "」";
+  tip.style.color = "#1F6FD6";
+  setMood("讲解", "提示只给一个词。首字要是「" + last + "」。");
 }
 </script>
 </body>
