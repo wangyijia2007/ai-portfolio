@@ -3,7 +3,8 @@
 汉语国际教育 ·《人工智能在学习环境中的应用与实践》个人作品集（16 周）。  
 Capstone v2.0 主线是备课：输入课文名，生成备课草案。
 
-仓库：https://github.com/wangyijia2007/ai-portfolio
+仓库：https://github.com/wangyijia2007/ai-portfolio  
+提交目录：`f25210117_王一嘉_CapstoneV2.0/`
 
 ## 安装
 
@@ -50,6 +51,7 @@ streamlit run app.py
 | 路演材料 | `路演材料.md` |
 | 开源贡献记录 | `开源贡献记录.md` |
 | 更细的启动说明 | `capstone/README.md` |
+| 命名目录 | `f25210117_王一嘉_CapstoneV2.0/` |
 
 ## 学期索引
 
