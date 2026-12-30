@@ -27,4 +27,4 @@ cd week15_部署
 streamlit run app.py
 ```
 
-浏览器打开 `http://localhost:8501`。
+浏览器打开 `http://localhost:8501`。主线在「备课」页。
