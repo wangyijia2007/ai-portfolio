@@ -17,7 +17,7 @@ import streamlit.components.v1 as components  # noqa: E402
 
 st.set_page_config(page_title="华文小助手", page_icon="\U0001F4DA", layout="wide")
 st.title("华文小助手 · 国际中文备课 Agent")
-st.caption("主线是备课。同一页还能查课文难度、看图写话、练笔顺、玩成语接龙。生成结果都是草案，评分留给教师。")
+st.caption("主线是备课。同一页还能查课文难度、走 MCP 词表、看图写话、练笔顺、玩成语接龙。生成结果都是草案，评分留给教师。")
 
 
 def fail(err):
